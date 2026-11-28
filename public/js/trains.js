@@ -1,6 +1,6 @@
 import { ORDINALS, TRAIN_NAME_ALIASES, normalizeText } from './lexicon.js';
 export const TIME_WINDOW_RANGES={morning:{startMinutes:300,endMinutes:719},afternoon:{startMinutes:720,endMinutes:1019},evening:{startMinutes:1020,endMinutes:1259},night:{startMinutes:1260,endMinutes:299}};
-export function classifyTimeWindow(s){if(typeof s!=='string'||!/^\\d{2}:\\d{2}$/.test(s))throw new Error(`Invalid departure time: ${s}`);const [h,m]=s.split(':').map(Number);if(h>23||m>59)throw new Error(`Invalid departure time: ${s}`);const n=h*60+m;return n>=300&&n<=719?'morning':n>=720&&n<=1019?'afternoon':n>=1020&&n<=1259?'evening':'night';}
+export function classifyTimeWindow(s){if(typeof s!=='string'||!/^\d{2}:\d{2}$/.test(s))throw new Error(`Invalid departure time: ${s}`);const [h,m]=s.split(':').map(Number);if(h>23||m>59)throw new Error(`Invalid departure time: ${s}`);const n=h*60+m;return n>=300&&n<=719?'morning':n>=720&&n<=1019?'afternoon':n>=1020&&n<=1259?'evening':'night';}
 export const SAMPLE_TRAINS=Object.freeze([
 Object.freeze({id:'CDG_SHATABDI',number:'12006',name:'Shatabdi Express',from:'CHANDIGARH',to:'DELHI',arrivalStation:'New Delhi',arrivalStationCode:'NDLS',departureTime:'06:45',arrivalTime:'09:50',travelClass:'CC',fareINR:1150,timeWindow:'morning',isSimulated:true}),
 Object.freeze({id:'CDG_INTERCITY',number:'14508',name:'Intercity Express',from:'CHANDIGARH',to:'DELHI',arrivalStation:'Old Delhi',arrivalStationCode:'DLI',departureTime:'17:30',arrivalTime:'21:55',travelClass:'SL',fareINR:190,timeWindow:'evening',isSimulated:true}),
