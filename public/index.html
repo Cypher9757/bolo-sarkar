@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#14213d" />
+  <title>बोलो सरकार — Bolo Sarkar Rail Assistant</title>
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <a href="#main-content" class="skip-link" id="skip-link">मुख्य सामग्री पर जाएं</a>
+  <header class="app-header" role="banner">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-badge" aria-hidden="true">🚆</span>
+        <div>
+          <h1 class="brand-title" id="app-title">बोलो सरकार</h1>
+          <p class="brand-subtitle" id="app-subtitle">बोलकर ट्रेन खोजें — सरल रेल सहायक</p>
+        </div>
+      </div>
+      <nav class="lang-switcher" aria-label="Language selection" id="lang-nav">
+        <button type="button" class="lang-btn" data-lang="hi" aria-pressed="true">हिन्दी</button>
+        <button type="button" class="lang-btn" data-lang="pa" aria-pressed="false">ਪੰਜਾਬੀ</button>
+        <button type="button" class="lang-btn" data-lang="en" aria-pressed="false">English</button>
+      </nav>
+    </div>
+    <div class="disclaimer-bar" role="note" aria-labelledby="disclaimer-label">
+      <div class="container">
+        <strong id="disclaimer-label">सूचना:</strong>
+        <span id="disclaimer-text">यह एक सहायक डेमो है। ट्रेन समय-सारणी सांकेतिक है; वास्तविक बुकिंग आधिकारिक IRCTC वेबसाइट पर होगी।</span>
+      </div>
+    </div>
+  </header>
+  <main id="main-content" class="container main-layout" role="main">
+    <section class="card voice-card" aria-labelledby="voice-section-heading" data-voice-state="idle" id="voice-panel">
+      <div class="section-header-row">
+        <h2 id="voice-section-heading" class="section-title">आवाज़ सहायक</h2>
+        <span class="status-pill" id="speech-status" role="status" aria-live="polite">तैयार</span>
+      </div>
+      <div class="prompt-box" role="region" aria-labelledby="assistant-prompt-label">
+        <span id="assistant-prompt-label" class="sr-only">सहायक का संदेश</span>
+        <p id="assistant-prompt" class="assistant-prompt" aria-live="polite" aria-atomic="true">नमस्ते! शुरू करने के लिए नीचे “बोलें” बटन दबाएं।</p>
+      </div>
+      <div class="caption-box" aria-labelledby="caption-label">
+        <span id="caption-label" class="caption-label">आपने कहा:</span>
+        <p id="speech-caption" class="speech-caption" aria-live="polite">—</p>
+      </div>
+      <div id="voice-warning" class="banner-warning" role="alert" hidden></div>
+      <div class="voice-controls">
+        <button type="button" id="btn-mic" class="btn btn-primary btn-mic" aria-pressed="false"><span class="mic-icon" aria-hidden="true">🎙️</span><span id="btn-mic-text">बोलें</span></button>
+        <button type="button" id="btn-stop" class="btn btn-secondary" disabled><span aria-hidden="true">⏹️</span><span id="btn-stop-text">रोकें</span></button>
+        <button type="button" id="btn-repeat" class="btn btn-outline"><span aria-hidden="true">🔊</span><span id="btn-repeat-text">दोहराएं</span></button>
+        <button type="button" id="btn-reset" class="btn btn-outline"><span aria-hidden="true">🔄</span><span id="btn-reset-text">नया सफ़र</span></button>
+      </div>
+      <form id="fallback-form" class="fallback-form" novalidate>
+        <label for="fallback-input" id="fallback-label" class="field-label">बोलने में कठिनाई हो तो यहाँ लिखें:</label>
+        <div class="fallback-row">
+          <input type="text" id="fallback-input" class="text-input" placeholder="उदाहरण: कल सुबह दिल्ली से अमृतसर 2 टिकट" autocomplete="off" />
+          <button type="submit" id="btn-fallback-submit" class="btn btn-primary">भेजें</button>
+        </div>
+      </form>
+    </section>
+    <section class="card journey-card" aria-labelledby="journey-section-heading">
+      <div class="section-header-row">
+        <h2 id="journey-section-heading" class="section-title">यात्रा विवरण</h2>
+        <span class="hint-text" id="tap-correct-hint">बदलने के लिए किसी भी बॉक्स पर टैप करें</span>
+      </div>
+      <div class="journey-grid" role="group" aria-labelledby="journey-section-heading">
+        <button type="button" class="field-tile" data-field="origin" id="tile-origin"><span class="tile-label" id="label-origin">कहाँ से (From)</span><span class="tile-value" id="val-origin">—</span><span class="tile-action" id="edit-origin">बदलें</span></button>
+        <button type="button" class="field-tile" data-field="destination" id="tile-destination"><span class="tile-label" id="label-destination">कहाँ तक (To)</span><span class="tile-value" id="val-destination">—</span><span class="tile-action" id="edit-destination">बदलें</span></button>
+        <button type="button" class="field-tile" data-field="date" id="tile-date"><span class="tile-label" id="label-date">तारीख (Date)</span><span class="tile-value" id="val-date">—</span><span class="tile-action" id="edit-date">बदलें</span></button>
+        <button type="button" class="field-tile" data-field="timePreference" id="tile-timePreference"><span class="tile-label" id="label-timePreference">समय (Time)</span><span class="tile-value" id="val-timePreference">—</span><span class="tile-action" id="edit-timePreference">बदलें</span></button>
+        <button type="button" class="field-tile" data-field="passengers" id="tile-passengers"><span class="tile-label" id="label-passengers">यात्री (Passengers)</span><span class="tile-value" id="val-passengers">1</span><span class="tile-action" id="edit-passengers">बदलें</span></button>
+      </div>
+      <div id="correction-panel" class="correction-panel" role="region" aria-labelledby="correction-heading" hidden>
+        <div class="correction-header"><h3 id="correction-heading" class="correction-title">विवरण सुधारें</h3><button type="button" id="btn-close-correction" class="btn btn-sm btn-outline" aria-label="Close editor">✕</button></div>
+        <div id="correction-body" class="correction-body"></div>
+      </div>
+      <div class="journey-actions"><button type="button" id="btn-search-trains" class="btn btn-accent btn-block" disabled><span aria-hidden="true">🔍</span><span id="btn-search-text">ट्रेन खोजें</span></button></div>
+    </section>
+    <section class="card results-card" id="results-section" aria-labelledby="results-section-heading" hidden>
+      <div class="section-header-row"><h2 id="results-section-heading" class="section-title">उपलब्ध ट्रेनें</h2><span class="results-count" id="results-count"></span></div>
+      <div id="train-list" class="train-list" role="list"></div>
+      <div id="handoff-panel" class="handoff-panel" role="region" aria-labelledby="handoff-heading" hidden>
+        <h3 id="handoff-heading" class="handoff-title">IRCTC पर बुकिंग के लिए आगे बढ़ें</h3>
+        <p id="handoff-summary" class="handoff-summary"></p>
+        <p id="handoff-note" class="handoff-note">नीचे दिए बटन से IRCTC की आधिकारिक वेबसाइट खुलेगी। कृपया वहाँ लॉगिन करके टिकट पूरा करें।</p>
+        <div class="handoff-actions">
+          <button type="button" id="btn-copy-summary" class="btn btn-secondary"><span aria-hidden="true">📋</span><span id="btn-copy-text">विवरण कॉपी करें</span></button>
+          <a id="btn-irctc-link" href="https://www.irctc.co.in/nget/train-search" target="_blank" rel="noopener noreferrer" class="btn btn-primary"><span id="btn-irctc-text">IRCTC खोलें ↗</span></a>
+        </div>
+        <p id="copy-feedback" class="copy-feedback" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+  </main>
+  <footer class="app-footer" role="contentinfo"><div class="container"><p id="footer-text">बोलो सरकार — वरिष्ठ नागरिकों के लिए सुलभ रेल खोज सहायक</p></div></footer>
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
