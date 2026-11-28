@@ -1,9 +1,7 @@
 {
   "name": "bolo-sarkar",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
-  "scripts": {
-    "test": "node --test"
-  }
+  "scripts": { "test": "node --test", "check": "node --check public/js/main.js && node --check public/js/ui.js && node --check public/js/speech.js" }
 }
