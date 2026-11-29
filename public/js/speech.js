@@ -1,26 +1,31 @@
 /**
  * Browser Speech Controller (STT + TTS) for Bolo Sarkar.
- * Standardized on BCP-47 language codes ('hi-IN', 'pa-IN', 'en-IN').
  * Decouples TTS voice fallback from STT errors, handles async voice loading,
  * guards against stale utterance callbacks, and isolates browser speech APIs.
  */
 
-const SHORT_TO_BCP47 = {
+const LANG_TO_BCP47 = {
   hi: 'hi-IN',
   pa: 'pa-IN',
   en: 'en-IN',
 };
 
 const TTS_FALLBACK_ORDER = {
-  'pa-IN': ['pa-IN', 'hi-IN', 'en-IN'],
-  'hi-IN': ['hi-IN', 'en-IN'],
-  'en-IN': ['en-IN', 'en-GB', 'en-US'],
+  pa: ['pa-IN', 'hi-IN', 'en-IN'],
+  hi: ['hi-IN', 'en-IN'],
+  en: ['en-IN', 'en-GB', 'en-US'],
 };
 
-function normalizeLangTag(lang) {
-  if (!lang) return 'hi-IN';
-  if (SHORT_TO_BCP47[lang]) return SHORT_TO_BCP47[lang];
-  return lang;
+function normalizeLanguage(lang) {
+  const value = String(lang || 'hi-IN').toLowerCase();
+  if (value.startsWith('pa')) return 'pa';
+  if (value.startsWith('en')) return 'en';
+  return 'hi';
+}
+
+function localeForLanguage(lang) {
+  const short = normalizeLanguage(lang);
+  return LANG_TO_BCP47[short];
 }
 
 export function createSpeechController(callbacks = {}) {
@@ -49,7 +54,7 @@ export function createSpeechController(callbacks = {}) {
   let recognition = null;
   let isListening = false;
   let isSpeaking = false;
-  let activeLang = 'hi-IN';
+  let activeLang = 'hi';
   let cachedVoices = [];
   let utteranceToken = 0;
   let safetyTimer = null;
@@ -101,8 +106,7 @@ export function createSpeechController(callbacks = {}) {
 
   function selectVoiceForLang(lang, voices) {
     if (!Array.isArray(voices) || voices.length === 0) return null;
-    const normalized = normalizeLangTag(lang);
-    const candidates = TTS_FALLBACK_ORDER[normalized] || ['hi-IN', 'en-IN'];
+    const candidates = TTS_FALLBACK_ORDER[normalizeLanguage(lang)] || TTS_FALLBACK_ORDER.hi;
 
     for (const tag of candidates) {
       const lowerTag = tag.toLowerCase();
@@ -179,19 +183,21 @@ export function createSpeechController(callbacks = {}) {
   }
 
   async function speak(text, lang = activeLang) {
-    activeLang = normalizeLangTag(lang || activeLang);
+    activeLang = lang || activeLang;
     const cleanText = String(text || '').trim();
     if (!cleanText) {
       onSpeechEnd({ completed: true, reason: 'empty' });
       return;
     }
 
+    // Ensure microphone is not capturing TTS audio
     stopListening();
     cancelSpeech();
 
     const token = ++utteranceToken;
 
     if (!synthesis || typeof window.SpeechSynthesisUtterance === 'undefined') {
+      // Graceful silent completion when TTS API is unavailable
       isSpeaking = false;
       emitState();
       onSpeechEnd({ completed: true, reason: 'unsupported' });
@@ -204,11 +210,12 @@ export function createSpeechController(callbacks = {}) {
     const utterance = new window.SpeechSynthesisUtterance(cleanText);
     const chosenVoice = selectVoiceForLang(activeLang, voices);
 
+    // Decoupled TTS voice fallback: never throws or triggers STT error
     if (chosenVoice) {
       utterance.voice = chosenVoice;
       utterance.lang = chosenVoice.lang;
     } else {
-      utterance.lang = activeLang;
+      utterance.lang = localeForLanguage(activeLang) || 'hi-IN';
     }
 
     utterance.rate = 0.94;
@@ -237,6 +244,7 @@ export function createSpeechController(callbacks = {}) {
     isSpeaking = true;
     emitState();
 
+    // Watchdog timer in case mobile WebView/Chrome fails to fire onend
     const estimatedMs = Math.min(20000, Math.max(3500, cleanText.length * 110));
     safetyTimer = setTimeout(() => finishUtterance('timeout'), estimatedMs);
 
@@ -248,7 +256,7 @@ export function createSpeechController(callbacks = {}) {
   }
 
   function startListening(lang = activeLang) {
-    activeLang = normalizeLangTag(lang || activeLang);
+    activeLang = lang || activeLang;
 
     if (!isSecure) {
       onStateChange('error');
@@ -262,6 +270,7 @@ export function createSpeechController(callbacks = {}) {
       return false;
     }
 
+    // Stop any active TTS or previous recognition instance cleanly
     cancelSpeech();
     stopListening();
 
@@ -269,7 +278,7 @@ export function createSpeechController(callbacks = {}) {
     const rec = new SpeechRecognitionCtor();
     recognition = rec;
 
-    rec.lang = activeLang;
+    rec.lang = localeForLanguage(activeLang) || 'hi-IN';
     rec.continuous = false;
     rec.interimResults = true;
     rec.maxAlternatives = 3;
@@ -317,6 +326,7 @@ export function createSpeechController(callbacks = {}) {
       isListening = false;
       recognition = null;
 
+      // Ignore intentional abort/stop events
       if (intentionalAbort || code === 'aborted') {
         emitState();
         return;
@@ -361,7 +371,7 @@ export function createSpeechController(callbacks = {}) {
       };
     },
     setLanguage(lang) {
-      if (lang) activeLang = normalizeLangTag(lang);
+      if (lang) activeLang = lang;
     },
     speak,
     startListening,
