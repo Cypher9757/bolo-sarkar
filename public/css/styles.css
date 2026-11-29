@@ -266,17 +266,6 @@ body {
   min-height: 1.4em;
 }
 
-.banner-notice {
-  background-color: #eff6ff;
-  border: 2px solid #2563eb;
-  color: #1e3a8a;
-  border-radius: var(--radius-md);
-  padding: 0.7rem 0.9rem;
-  margin-bottom: 0.9rem;
-  font-size: 0.9rem;
-  font-weight: 600;
-}
-
 .banner-warning {
   background-color: #fef2f2;
   border: 2px solid #dc2626;
@@ -427,6 +416,9 @@ body {
   .journey-grid {
     grid-template-columns: repeat(2, 1fr);
   }
+  .field-tile[data-field="passengers"] {
+    grid-column: 1 / -1;
+  }
 }
 
 .field-tile {
@@ -539,17 +531,6 @@ body {
   color: var(--text-muted);
 }
 
-.simulated-banner {
-  background-color: #fef3c7;
-  border: 1px solid #f59e0b;
-  color: #78350f;
-  border-radius: var(--radius-md);
-  padding: 0.6rem 0.85rem;
-  margin-bottom: 0.85rem;
-  font-size: 0.86rem;
-  font-weight: 700;
-}
-
 .train-list {
   display: flex;
   flex-direction: column;
@@ -584,19 +565,6 @@ body {
   color: var(--bg-primary);
 }
 
-.sim-tag {
-  display: inline-block;
-  margin-left: 0.45rem;
-  padding: 0.1rem 0.45rem;
-  font-size: 0.74rem;
-  font-weight: 800;
-  border-radius: 6px;
-  background-color: #fef3c7;
-  color: #92400e;
-  border: 1px solid #f59e0b;
-  vertical-align: middle;
-}
-
 .train-number {
   font-size: 0.85rem;
   font-weight: 700;
@@ -616,16 +584,6 @@ body {
   font-size: 0.86rem;
   color: var(--text-muted);
   margin: 0.25rem 0 0.75rem;
-}
-
-.train-actions-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.train-actions-row .btn {
-  flex: 1 1 140px;
 }
 
 /* Handoff Panel */
