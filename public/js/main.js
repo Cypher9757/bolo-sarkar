@@ -16,7 +16,10 @@ const ui = createUIController({
   onLanguageChange(lang) {
     const locale = ({ hi: 'hi-IN', pa: 'pa-IN', en: 'en-IN' })[lang] || lang;
     userStopped = true;
+
+    // Update application state first so speech API failures cannot block localization.
     dispatch({ type: 'SET_LANG', lang: locale });
+
     try {
       speech.setLanguage(locale);
       speech.stopAll();
@@ -25,7 +28,10 @@ const ui = createUIController({
     } finally {
       userStopped = false;
     }
-    if (state.status !== STATES.IDLE) dispatch({ type: 'CMD', command: 'REPEAT' });
+
+    if (state.status !== STATES.IDLE) {
+      dispatch({ type: 'CMD', command: 'REPEAT' });
+    }
   },
   onMicClick() {
     userStopped = false;
@@ -83,8 +89,12 @@ const speech = createSpeechController({
   }
 });
 
+
 function submitUserAlternatives(alternatives) {
   const candidates = Array.isArray(alternatives) ? alternatives : [alternatives];
+  // When the assistant is explicitly waiting for a date, resolve date-only
+  // answers directly through the FSM's validated field-correction path.
+  // This avoids losing a valid date through general intent parsing.
   if (state.status === STATES.COLLECTING && state.pendingField === 'date') {
     const todayISO = getTodayISOInIST();
     for (const candidate of candidates) {
@@ -102,7 +112,9 @@ function submitUserAlternatives(alternatives) {
             journey: state.journey
           });
           const timePreference = parsedIntent?.payload?.fields?.timePreference;
-          if (timePreference) dispatch({ type: 'CORRECT_FIELD', field: 'timePreference', value: timePreference });
+          if (timePreference) {
+            dispatch({ type: 'CORRECT_FIELD', field: 'timePreference', value: timePreference });
+          }
         }
         return;
       }
@@ -116,8 +128,15 @@ function viewState() {
   return {
     ...state,
     phase: state.status === STATES.PRESENTING ? 'RESULTS' : state.status,
-    promptText: state.lastPrompt ? getMessage(state.lastPrompt.key, state.lang, state.lastPrompt.params || {}) : '',
-    journey: { ...j, origin: j.from, destination: j.to, passengers: 1 },
+    promptText: state.lastPrompt
+      ? getMessage(state.lastPrompt.key, state.lang, state.lastPrompt.params || {})
+      : '',
+    journey: {
+      ...j,
+      origin: j.from,
+      destination: j.to,
+      passengers: 1
+    },
     trains: state.results
   };
 }
@@ -132,8 +151,9 @@ function executeEffects(effects) {
   for (const effect of effects || []) {
     if (effect.type === 'STOP_LISTEN') speech.stopListening();
     else if (effect.type === 'CANCEL_SPEECH') speech.cancelSpeech();
-    else if (effect.type === 'NOTICE') ui.showWarning(null);
-    else if (effect.type === 'SPEAK') {
+    else if (effect.type === 'NOTICE') {
+      ui.showWarning(null);
+    } else if (effect.type === 'SPEAK') {
       if (userStopped) continue;
       const spoken = getMessage(effect.key, state.lang, effect.params || {});
       lastPromptText = spoken;
@@ -163,4 +183,6 @@ function dispatch(event) {
 
 render();
 ui.setVoiceState('idle');
-if (!speech.capabilities.sttSupported || !speech.capabilities.isSecure) ui.showWarning('unsupported');
+if (!speech.capabilities.sttSupported || !speech.capabilities.isSecure) {
+  ui.showWarning('unsupported');
+}

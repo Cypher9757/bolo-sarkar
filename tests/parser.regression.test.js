@@ -8,12 +8,14 @@ import { searchTrains } from '../public/js/trains.js';
 const TODAY = '2026-11-29';
 const FULL = { from: 'CHANDIGARH', to: 'DELHI', date: '2026-11-30', timePreference: 'any' };
 const trains = searchTrains({ from: 'CHANDIGARH', to: 'DELHI', date: '2026-11-30' }).trains;
+
 const parse = (text, ctx = {}) => parseUtterance([text], { todayISO: TODAY, ...ctx });
 
 test('normalizeText preserves Devanagari/Gurmukhi combining marks and unifies nukta forms', () => {
   assert.equal(normalizeText('दिल्ली'), 'दिल्ली');
   assert.equal(normalizeText('ਮੈਨੂੰ ਅੰਬਾਲੇ ਤੋਂ ਦਿੱਲੀ ਜਾਣਾ ਹੈ'), 'ਮੈਨੂੰ ਅੰਬਾਲੇ ਤੋਂ ਦਿੱਲੀ ਜਾਣਾ ਹੈ');
   assert.equal(normalizeText('Haan, JI!'), 'haan ji');
+  // precomposed (U+0A36 / U+095D) and decomposed spellings must compare equal
   assert.equal(normalizeText('\u0A36\u0A3E\u0A2E'), normalizeText('\u0A38\u0A3C\u0A3E\u0A2E'));
   assert.equal(normalizeText('चंडीगढ\u093C'), normalizeText('चंडीग\u095D'));
 });
@@ -46,23 +48,30 @@ test('#4 unsupported city is never silently dropped', () => {
   assert.deepEqual(parse('Ludhiana se Delhi').payload.fields, { from: 'LUDHIANA', to: 'DELHI' });
   assert.deepEqual(parse('Delhi se Ludhiana').payload.fields, { from: 'DELHI', to: 'LUDHIANA' });
   assert.deepEqual(parse('Ambala se Amritsar').payload.fields, { from: 'AMBALA', to: 'AMRITSAR' });
+  // three places: never guess
   const via = parse('Ambala se Ludhiana ho kar Delhi');
   assert.equal(via.type, 'AMBIGUOUS');
   assert.equal(via.payload.reason, 'TOO_MANY_PLACES');
   const three = parse('Chandigarh Ambala Delhi');
   assert.equal(three.type, 'AMBIGUOUS');
+  // unlisted city next to a postposition is still caught
   assert.deepEqual(parse('Sirsa se Delhi').payload.fields, { from: 'SIRSA', to: 'DELHI' });
   assert.deepEqual(parse('Patiala se Sirsa tak').payload.fields, { from: 'PATIALA', to: 'SIRSA' });
+  // "from here" cannot be resolved -> ask, do not guess
   const here = parse('yahan se Delhi');
   assert.equal(here.type, 'AMBIGUOUS');
   assert.equal(here.payload.reason, 'UNSUPPORTED_OR_AMBIGUOUS_STATION');
   assert.equal(parse('ਘਰ ਤੋਂ ਦਿੱਲੀ').type, 'AMBIGUOUS');
+  // single unsupported city as an answer to "which station?" is kept; otherwise ambiguous
   assert.deepEqual(parse('Ludhiana', { pendingField: 'from' }).payload.fields, { from: 'LUDHIANA' });
   assert.equal(parse('Ludhiana').type, 'AMBIGUOUS');
 });
 
 test('#4 N-best: a lower-ranked alternative cannot override one that flagged an unsupported city', () => {
-  const r = parseUtterance([{ transcript: 'Ambala se Ludhiana ho kar Delhi' }, { transcript: 'Ambala se Delhi' }], { todayISO: TODAY });
+  const r = parseUtterance(
+    [{ transcript: 'Ambala se Ludhiana ho kar Delhi' }, { transcript: 'Ambala se Delhi' }],
+    { todayISO: TODAY }
+  );
   assert.equal(r.type, 'AMBIGUOUS');
   const r2 = parseUtterance(['blah blah', 'Ambala se Delhi'], { todayISO: TODAY });
   assert.equal(r2.type, 'JOURNEY_UPDATE');
@@ -85,14 +94,25 @@ test('no false unsupported-place hits on ordinary journey sentences', () => {
 
 test('#5 Punjabi oblique forms and Hindi/Romanized equivalents', () => {
   const expected = { from: 'AMBALA', to: 'DELHI' };
-  for (const t of ['ਮੈਨੂੰ ਅੰਬਾਲੇ ਤੋਂ ਦਿੱਲੀ ਜਾਣਾ ਹੈ', 'ਅੰਬਾਲੇ ਤੋਂ ਦਿੱਲੀ', 'ਦਿੱਲੀ ਜਾਣਾ ਹੈ ਅੰਬਾਲੇ ਤੋਂ', 'मुझे अंबाले से दिल्ली जाना है', 'अंबाला से दिल्ली', 'mujhe ambale se delhi jana hai', 'ambale ton dilli']) {
+  for (const t of [
+    'ਮੈਨੂੰ ਅੰਬਾਲੇ ਤੋਂ ਦਿੱਲੀ ਜਾਣਾ ਹੈ',
+    'ਅੰਬਾਲੇ ਤੋਂ ਦਿੱਲੀ',
+    'ਦਿੱਲੀ ਜਾਣਾ ਹੈ ਅੰਬਾਲੇ ਤੋਂ',
+    'मुझे अंबाले से दिल्ली जाना है',
+    'अंबाला से दिल्ली',
+    'mujhe ambale se delhi jana hai',
+    'ambale ton dilli'
+  ]) {
     const r = parse(t);
     assert.equal(r.type, 'JOURNEY_UPDATE', t);
     assert.deepEqual(r.payload.fields, expected, t);
   }
   assert.deepEqual(parse('ਪਟਿਆਲੇ ਤੋਂ ਦਿੱਲੀ ਜਾਣਾ ਹੈ').payload.fields, { from: 'PATIALA', to: 'DELHI' });
+  // ਤੋਂ marks the FROM place even for a single station, regardless of which field is pending
   assert.deepEqual(parse('ਦਿੱਲੀ ਤੋਂ', { pendingField: 'to' }).payload.fields, { from: 'DELHI' });
-  assert.deepEqual(parse('ਅੰਬਾਲੇ ਤੋਂ ਦਿੱਲੀ ਕੱਲ੍ਹ ਸ਼ਾਮ').payload.fields, { from: 'AMBALA', to: 'DELHI', date: '2026-11-30', timePreference: 'evening' });
+  assert.deepEqual(parse('ਅੰਬਾਲੇ ਤੋਂ ਦਿੱਲੀ ਕੱਲ੍ਹ ਸ਼ਾਮ').payload.fields, {
+    from: 'AMBALA', to: 'DELHI', date: '2026-11-30', timePreference: 'evening'
+  });
 });
 
 test('#6 parsing is language-independent: context.lang never changes the result', () => {
@@ -110,6 +130,7 @@ test('weak cue words (se / to / tak) alone are not corrections or field-edit req
   assert.equal(parse('ਤੋਂ').type, 'UNCLEAR');
   const inReview = parse('Ambala se Delhi', { state: 'REVIEWING', journey: FULL });
   assert.equal(inReview.type, 'CORRECTION');
+  // strong cues still work
   assert.equal(parse('kahan se', { state: 'REVIEWING', journey: FULL }).type, 'REQUEST_FIELD_EDIT');
   assert.equal(parse('change date', { state: 'REVIEWING', journey: FULL }).payload.field, 'date');
   assert.equal(parse('date badlo', { state: 'REVIEWING', journey: FULL }).payload.field, 'date');
@@ -127,6 +148,7 @@ test('dates are never confused with train ordinals while results are shown', () 
   assert.equal(parse('2 tareekh', ctx).type === 'SELECT_TRAIN', false);
   assert.equal(parse('Ambala se Delhi', ctx).type, 'CORRECTION');
   assert.equal(parse('subah', ctx).type, 'CORRECTION');
+  // genuine choices still work, with harmless filler
   for (const [t, id] of [['doosra', 'CDG_INTERCITY'], ['do number wali', 'CDG_INTERCITY'], ['second train please', 'CDG_INTERCITY'], ['पहला वाला', 'CDG_SHATABDI'], ['ਪਹਿਲੀ', 'CDG_SHATABDI'], ['Shatabdi', 'CDG_SHATABDI'], ['intercity express', 'CDG_INTERCITY']]) {
     const r = parse(t, ctx);
     assert.equal(r.type, 'SELECT_TRAIN', t);
